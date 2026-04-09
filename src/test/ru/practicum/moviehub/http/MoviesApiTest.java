@@ -4,7 +4,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.practicum.moviehub.http.MoviesServer;
 import ru.practicum.moviehub.store.MoviesStore;
 
 import java.net.URI;
@@ -16,6 +15,7 @@ import java.time.Duration;
 import java.time.Year;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MoviesApiTest {
@@ -58,12 +58,7 @@ public class MoviesApiTest {
 
     @Test
     void postMovies_withValidBody_createsMovie() throws Exception {
-        String json = """
-                {
-                  "title": "Interstellar",
-                  "year": 2014
-                }
-                """;
+        String json = "{\"title\":\"Interstellar\",\"year\":2014}";
 
         HttpResponse<String> resp = sendPost("/movies", json, "application/json");
 
@@ -76,9 +71,7 @@ public class MoviesApiTest {
 
     @Test
     void getMovies_afterCreate_returnsListWithMovie() throws Exception {
-        sendPost("/movies", """
-                {"title":"Interstellar","year":2014}
-                """, "application/json");
+        sendPost("/movies", "{\"title\":\"Interstellar\",\"year\":2014}", "application/json");
 
         HttpResponse<String> resp = sendGet("/movies");
 
@@ -89,9 +82,9 @@ public class MoviesApiTest {
 
     @Test
     void postMovies_withBlankTitle_returns422() throws Exception {
-        HttpResponse<String> resp = sendPost("/movies", """
-                {"title":"   ","year":2014}
-                """, "application/json");
+        HttpResponse<String> resp = sendPost("/movies",
+                "{\"title\":\"   \",\"year\":2014}",
+                "application/json");
 
         assertEquals(422, resp.statusCode());
         assertJsonContentType(resp);
@@ -146,9 +139,7 @@ public class MoviesApiTest {
 
     @Test
     void getMovieById_whenExists_returnsMovie() throws Exception {
-        sendPost("/movies", """
-                {"title":"Interstellar","year":2014}
-                """, "application/json");
+        sendPost("/movies", "{\"title\":\"Interstellar\",\"year\":2014}", "application/json");
 
         HttpResponse<String> resp = sendGet("/movies/1");
 
@@ -178,9 +169,7 @@ public class MoviesApiTest {
 
     @Test
     void deleteMovie_whenExists_returns204() throws Exception {
-        sendPost("/movies", """
-                {"title":"Interstellar","year":2014}
-                """, "application/json");
+        sendPost("/movies", "{\"title\":\"Interstellar\",\"year\":2014}", "application/json");
 
         HttpResponse<String> resp = sendDelete("/movies/1");
 
@@ -207,26 +196,20 @@ public class MoviesApiTest {
 
     @Test
     void getMovies_withYearFilter_returnsMoviesOfThatYear() throws Exception {
-        sendPost("/movies", """
-                {"title":"Interstellar","year":2014}
-                """, "application/json");
-        sendPost("/movies", """
-                {"title":"Dune","year":2021}
-                """, "application/json");
+        sendPost("/movies", "{\"title\":\"Interstellar\",\"year\":2014}", "application/json");
+        sendPost("/movies", "{\"title\":\"Dune\",\"year\":2021}", "application/json");
 
         HttpResponse<String> resp = sendGet("/movies?year=2014");
 
         assertEquals(200, resp.statusCode());
         assertJsonContentType(resp);
         assertTrue(resp.body().contains("\"title\":\"Interstellar\""));
-        assertTrue(!resp.body().contains("\"title\":\"Dune\""));
+        assertFalse(resp.body().contains("\"title\":\"Dune\""));
     }
 
     @Test
     void getMovies_withYearFilter_whenNoMovies_returnsEmptyArray() throws Exception {
-        sendPost("/movies", """
-                {"title":"Dune","year":2021}
-                """, "application/json");
+        sendPost("/movies", "{\"title\":\"Dune\",\"year\":2021}", "application/json");
 
         HttpResponse<String> resp = sendGet("/movies?year=2014");
 
@@ -248,10 +231,11 @@ public class MoviesApiTest {
     void unsupportedMethod_returns405() throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(BASE + "/movies"))
-                .PUT(HttpRequest.BodyPublishers.ofString("""
-                        {"title":"Test","year":2014}
-                        """, StandardCharsets.UTF_8))
                 .header("Content-Type", "application/json")
+                .method("PUT", HttpRequest.BodyPublishers.ofString(
+                        "{\"title\":\"Test\",\"year\":2014}",
+                        StandardCharsets.UTF_8
+                ))
                 .build();
 
         HttpResponse<String> resp =
